@@ -115,6 +115,8 @@ public interface IWebhookGate { bool Allows(string? presentedKey); }
 
 Small seams are what make the swap small. A caller that asks for a yes or no cannot tell which side answered.
 
+In the sample the principle is checked, not only stated. A guard test fails if a seam has more than two members, if a caller takes a side and not a seam, or if any file but the wiring (the one place that chooses a side) names a side. Each guard has a twin: a test that hands the rule a bad example and shows it objecting. A guard that has never failed proves nothing.
+
 ## The rules every prompt shares
 
 Each phase has a prompt. All of them start by reading the same ground rules.
@@ -202,7 +204,7 @@ public void AP08_a_quote_in_the_name_ends_the_sql_string() =>
 
 ## Phase 2: cut the seam
 
-Interface it out, or package it. The old code moves behind the interface without a single edit, and every caller is changed to ask the interface.
+Interface it out, or package it. The old code moves behind the interface word for word, and every caller is changed to ask the interface. One change to the old code is allowed: an input the seam should not carry, such as the seed the old reset-token code took on every call, is taken when the old side is built, and the wiring supplies it.
 
 ```text
 Read `prompts/ground-rules.md` first. Those rules apply to everything below.
@@ -272,7 +274,7 @@ public bool Allows(string? presentedKey) =>
         Encoding.UTF8.GetBytes(presentedKey), Encoding.UTF8.GetBytes(secrets.Get("webhook-key")));
 ```
 
-The switch is where security work differs most from modernization. A missing switch means the old side, so nothing changes until someone decides. A value nobody understands stops the application, so a typo cannot choose a side. And there is no fallback at run time: if the new side cannot read its secret, the call is refused. A fallback to the old side would be the weakness with extra steps.
+The switch is where security work differs most from modernization. A missing switch means the old side, so nothing changes until someone decides. A name or a value nobody understands stops the application, so a misspelled name cannot pass for a missing switch and a typo cannot choose a side. And there is no fallback at run time: if the new side cannot read its secret, the call is refused. A fallback to the old side would be the weakness with extra steps.
 
 #### What the run on the sample found
 
