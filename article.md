@@ -1,0 +1,323 @@
+# Remediating SecOps findings: a repeatable, prompt-driven pattern
+
+*Five small phases, a prompt for each, and a sample application with twenty-one things wrong with it.*
+
+A scanner flags a key in source on Monday. The fix ships on Friday, and by Saturday morning the supplier is refusing every order.
+
+The fix was correct. The key moved to a vault, the code read it from there, and the review passed. Nobody knew that a second application signed its requests with the same key, from its own copy. The change is rolled back, the key goes back into source, and the finding stays open for another year with a note that says "risky to touch".
+
+## Why security fixes stall
+
+A finding says what is wrong. It does not say what depends on it being wrong.
+
+- **The old behaviour is written down nowhere.** The only description of how a request is signed, or who a webhook lets in, is the code that does it.
+- **The fix is rarely one change.** There is the code, the vault or the setting, and often another party that has to accept the new behaviour.
+- **"It still works" is half a test.** A security fix has to prove two things: nothing the business relies on changed, and the weakness is gone. Most fixes prove one of them.
+- **Rolling back restores the weakness.** So the rollback gets used once, and after that nobody volunteers.
+
+This is the same shape as a modernization, and it yields to the same method. The [Web Forms modernization pattern](https://medium.com/@rvegajr/modernizing-net-web-forms-apps-a-repeatable-prompt-driven-pattern-651a71c1fb60) pins what the old code does, moves it behind an interface, builds the new code against the same tests, and swaps. This article does that for security findings. One thing is different, and it shapes every phase: in a modernization the old behaviour is the specification. Here, part of the old behaviour is the defect.
+
+## The sample: an order desk with twenty-one things wrong
+
+The sample is Acme OrderDesk, a small .NET library that talks to a supplier, takes webhook calls, stores orders and logs payments. It works. It also contains one example of each of twenty-one classes of finding that turn up again and again in line-of-business code.
+
+| # | Class | As found in the sample | What must be true when it is fixed | State |
+|---|---|---|---|---|
+| AP01 | Secrets | Credentials written into source | No credential in source. A secret that cannot be read stops the call | Swapped, old side still present |
+| AP02 | Identity | A user name and password in a connection string | The application signs in with a managed identity | As found |
+| AP03 | Deny by default | The webhook check starts as granted | A call with no key is refused | Swapped, old side still present |
+| AP04 | Server-held credentials | The supplier credential is handed to every terminal | Terminals call a server, and only the server holds the credential | As found |
+| AP05 | Cryptography | SHA-1 over key plus body, used as a signature | The signature is HMAC-SHA256 | Swapped, old side still present |
+| AP06 | Card data | Card fields written to the log | Card fields are never logged or stored | As found |
+| AP07 | Personal data | Contact details hard-coded, and sent to an outside service | Only approved fields leave. No real person appears in source | As found |
+| AP08 | Injection | SQL and URL paths built by joining text | Values travel as parameters and encoded path segments | As found |
+| AP09 | Logging | Whole payloads logged | Log lines carry named fields only | As found |
+| AP10 | Fail closed | An error inside a check counts as a pass | An error inside a check is a refusal | As found |
+| AP11 | Object-level authorization | Any caller can read any order by its id | An order is returned only to its owner | As found |
+| AP12 | Password storage | Passwords hashed with a fast hash and no salt | Passwords are stored with a slow, salted password hash | As found |
+| AP13 | Randomness | Reset tokens from a guessable generator | Tokens come from a cryptographic random source | As found |
+| AP14 | Transport | Every server certificate is accepted | A certificate that does not validate ends the connection | As found |
+| AP15 | Path traversal | File names taken straight from the request | A path outside the folder is refused | As found |
+| AP16 | Server-side request forgery | The server fetches any address it is handed | Only listed hosts are fetched | As found |
+| AP17 | Cross-site scripting | Customer text written into the page as markup | Text is encoded on output | As found |
+| AP18 | Mass assignment | Every posted field is copied onto the account | The caller can set named fields only | As found |
+| AP19 | Error handling | The caller is shown the exception and stack trace | The caller gets a reference id, and the detail goes to the log | As found |
+| AP20 | Deserialization | The payload names the type to create | Only known message types are read | As found |
+| AP21 | Known keys | A vendor's quick-start key, the same in every environment, and keys that were once in source still accepted | Each environment has its own key. A key that was ever exposed is refused | As found. The new side refuses keys that were in source |
+
+Every key, password, address and card field in the sample is a made-up placeholder. Three of the twenty-one have been taken through the pattern. Eighteen are left as found, each pinned by a test, so the pattern can be run on them.
+
+#### What a weak check costs
+
+This is the webhook check, as found:
+
+```csharp
+public bool Allows(string? presentedKey)
+{
+    var authorized = true;
+    if (!string.IsNullOrEmpty(presentedKey)) authorized = presentedKey == secrets.Get("webhook-key");
+    return authorized;
+}
+```
+
+A wrong key is refused. The right key gets in. Every test anyone wrote for it passes. A call with no key at all also gets in, because the answer starts as yes. The fix is four lines. The risk is the other callers: nobody can say which of them send no key today and would stop working tomorrow.
+
+## The pattern at a glance
+
+- **Phase 0:** a build, a smoke test and a list of findings you can trust.
+- **Phase 1:** pin. Tests for what must not change, and one failing test for what must.
+- **Phase 2:** cut the seam. The old code moves behind a small interface, or into a package, word for word.
+- **Phase 3:** build the new side behind the same seam, against the same tests.
+- **Phase 4:** swap by configuration, then retire the old side.
+
+```
+caller ──> seam (one small interface) ──┬── old side   (as found, moved word for word)
+                                        └── new side   (same Keep tests, passes the Change test)
+                                    one switch per control chooses the side
+```
+
+Two rules govern all of it. One finding at a time. And the old way stays reachable until the new way is proven, and is then deleted.
+
+## Two disciplines in every phase
+
+#### Test-driven development, with two kinds of test
+
+A security fix needs two kinds of test, and mixing them up is the commonest way to get stuck.
+
+- **Keep tests** say what the business relies on. They are green before the fix and green after it, on both sides of the seam.
+- **Change tests** say what the finding says. They are red before the fix and green after it.
+
+Pin the behaviour, not the weakness. A Keep test for request signing does not assert the SHA-1 bytes. It asserts what the other party observes: the receiver accepts the signature, and rejects it when the body changes.
+
+```csharp
+[Theory, InlineData(Side.Legacy), InlineData(Side.Replacement)]
+public void Keep_the_receiver_accepts_what_the_signer_produces(Side side)
+{
+    var secrets = Secrets(side);
+    var (scheme, signature) = new SupplierClient(Wiring.Signer(All(side), secrets)).SignOrder(Body);
+
+    Assert.True(Receiver.Accepts(scheme, Body, signature, secrets.Get("supplier-api-key")));
+    Assert.False(Receiver.Accepts(scheme, Body + " ", signature, secrets.Get("supplier-api-key")));
+}
+```
+
+The weakness itself is pinned once, in a test whose name starts with `Weakness_`, so that its removal shows up as a deleted test and not as a surprise.
+
+#### The interface segregation principle
+
+A seam is one small interface that says what the caller needs and nothing about how it is done.
+
+```csharp
+public interface ISecretSource { string Get(string name); }
+public interface IRequestSigner { string Scheme { get; } string Sign(string body); }
+public interface IWebhookGate { bool Allows(string? presentedKey); }
+```
+
+Small seams are what make the swap small. A caller that asks for a yes or no cannot tell which side answered.
+
+## The rules every prompt shares
+
+Each phase has a prompt. All of them start by reading the same ground rules.
+
+```text
+Ground rules. They apply to every phase.
+
+- Work on one finding at a time: {{FINDING_ID}} in {{SOLUTION}}. Touch nothing else.
+- Failing test first. Write no production code that a test did not ask for.
+- Keep tests stay green in every commit. If one goes red, stop and report. Do not edit the test to make it pass.
+- Move old code behind a seam word for word. Do not tidy it and do not fix it on the way.
+- Never print, copy or commit a real secret, card number or personal record. Refer to file and line. Test data is made up.
+- You have no production access. You change code and tests. People change vaults, keys and settings, through change control.
+- Do not weaken or switch off a check, a log or a scanner to get a test to pass.
+- Anything new uses approved algorithms only: {{APPROVED_CRYPTO}}.
+- If a finding looks like a live exposure, stop. That goes to {{SECURITY_CONTACT}}, not into a commit.
+- End every phase with three lists: what changed, test counts before and after, what you did not do.
+```
+
+## Phase 0: a build, a smoke test and a list you can trust
+
+Nothing is fixed in this phase. The output is a list in which every finding carries one sentence a test can check.
+
+```text
+Read `prompts/ground-rules.md` first. Those rules apply to everything below.
+
+Phase 0 for {{SOLUTION}}. Change no production code.
+
+1. Build the solution and run every existing test. Report the counts. If the build is not clean, stop there.
+2. Add one smoke test for {{ENTRY_POINT}} that runs without any outside system.
+3. Read {{SCAN_REPORT}} and the code. Write `findings.md`: one row per finding with an id, its class, the file it is in,
+   and one sentence that says what must be true when it is fixed. Write that sentence so a test can check it.
+4. Mark each row "as found". Do not rank them and do not fix any.
+
+Done when: the build is clean, the smoke test is green, and every row has a property a test can check.
+```
+
+#### What the run on the sample found
+
+Twenty-one rows. Two of them, card data and logging, turned out to be the same line of code: a logger that writes the whole payment request. They stay separate rows because they have separate properties to prove.
+
+## Phase 1: pin
+
+```text
+Read `prompts/ground-rules.md` first. Those rules apply to everything below.
+
+Phase 1 for finding {{FINDING_ID}}: pin. Change no production code.
+
+1. Find every caller of the code named in the finding. List them.
+2. Write Keep tests: what the callers rely on today and must still get after the fix. Test what the other party
+   observes (the receiver accepts the request, the right caller gets in, the wrong one does not). Do not pin the
+   weakness itself, except once, as a test named `Weakness_...`, so that its removal shows up later.
+3. Where the old output is an exact value that another system checks, capture it from the running code and pin it.
+4. Write the Change test: the sentence from `findings.md`, as a test. It must fail today. Leave it failing.
+
+Done when: Keep tests are green, the Change test is red for the reason in the finding, and no file under {{SOURCE_ROOT}} changed.
+```
+
+Where another system checks an exact value, capture it from the running code and pin it. The old signer in the sample is pinned to the signature it produced on the day it was found. That test protects the old side for as long as it lives.
+
+#### What the run on the sample found
+
+The eighteen anti-patterns still on the worklist each got a pin. The injection pin is the shortest way to show a finding to someone who doubts it:
+
+```csharp
+[Fact]
+public void AP08_a_quote_in_the_name_ends_the_sql_string() =>
+    Assert.Equal("SELECT * FROM Orders WHERE CustomerName = 'O'Brien'",
+                 new OrderRepository().FindByCustomerSql("O'Brien"));
+```
+
+## Phase 2: cut the seam
+
+Interface it out, or package it. The old code moves behind the interface without a single edit, and every caller is changed to ask the interface.
+
+```text
+Read `prompts/ground-rules.md` first. Those rules apply to everything below.
+
+Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
+
+1. Name the one thing the callers need (a secret, a signature, a yes or no). Write an interface with only that.
+   If it needs a second method, ask whether it is two interfaces.
+2. Move the old code behind the interface as `Legacy{{CONTROL}}`, word for word.
+3. Make every caller ask the interface. No caller may reach the old code directly.
+4. If the control is used by more than one application, put the interface and both sides in {{SHARED_PACKAGE}}.
+5. Run everything. Keep tests are green, the pinned value is unchanged, the Change test is still red.
+
+Done when: the old code has exactly one caller, its adapter, and the diff contains moves and no edits.
+```
+
+Package it when more than one application uses the control. The outage at the top of this article was two applications with one key and two copies of the signing code. One package behind one seam makes that one swap.
+
+#### What the run on the sample found
+
+Three seams, three adapters holding the old code, and two callers that no longer know how signing or checking is done. The pinned signature did not move.
+
+## Phase 3: build the new side
+
+```text
+Read `prompts/ground-rules.md` first. Those rules apply to everything below.
+
+Phase 3 for finding {{FINDING_ID}}: build the new side. The old side stays live.
+
+1. Make the Keep tests run against both sides of the seam. Add an empty replacement class. Red.
+2. Write the replacement until the Keep tests and the Change test are green on the new side. Green.
+3. Fail closed. When the new side cannot do its job (no secret, no key, an error in a check), it refuses.
+   It never falls back to the old side and never returns a default.
+4. Add one switch for this control, read from configuration. Missing means the old side. A value that is not
+   understood stops the application.
+5. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}. Do not make those changes.
+
+Done when: both sides pass the Keep tests, only the new side passes the Change test, and the switch still points at the old side.
+```
+
+The new gate starts as no:
+
+```csharp
+public bool Allows(string? presentedKey) =>
+    !string.IsNullOrEmpty(presentedKey)
+    && CryptographicOperations.FixedTimeEquals(
+        Encoding.UTF8.GetBytes(presentedKey), Encoding.UTF8.GetBytes(secrets.Get("webhook-key")));
+```
+
+The switch is where security work differs most from modernization. A missing switch means the old side, so nothing changes until someone decides. A value nobody understands stops the application, so a typo cannot choose a side. And there is no fallback at run time: if the new side cannot read its secret, the call is refused. A fallback to the old side would be the weakness with extra steps.
+
+#### What the run on the sample found
+
+With the old code behind the seams and the new classes empty, six tests failed, every one of them on the new side. With the new side written, the whole suite is green: 33 of 33.
+
+## Phase 4: swap, then retire
+
+```text
+Read `prompts/ground-rules.md` first. Those rules apply to everything below.
+
+Phase 4 for finding {{FINDING_ID}}: swap, then retire. Each step is its own commit.
+
+1. Prepare the change for {{ENVIRONMENT}}: the switch value, the Keep tests to run after it, and the way back
+   (the same switch). A person makes the change.
+2. After the agreed window with no failures, write the retirement: delete `Legacy{{CONTROL}}`, the switch and the
+   `Weakness_...` test. The Change test stays.
+3. Write the list for {{SECURITY_CONTACT}}: every secret the old side held. Each one was exposed and stays exposed
+   until it is revoked, wherever it is stored now.
+4. Add a guard test that fails if the anti-pattern comes back, and shorten its allow-list.
+5. Mark the row in `findings.md` as closed, with the name of the Change test.
+
+Done when: the old side is gone from the code, its secrets are on the revocation list, and the guard is green.
+```
+
+Each control has its own switch, and the way back is the same switch. Signing needs one more thing: the other party has to accept both schemes during the window, which is why the scheme name travels with the request.
+
+Retirement is part of the fix. The old side is deleted, the switch goes with it, and every secret the old side held is revoked. A secret that was in source stays exposed after it moves to a vault. Only revoking it closes the finding.
+
+The sample enforces that. It keeps a fingerprint of every value that was ever in source, and the new side refuses a value on that list even when it arrives from the vault. A key that was moved and not replaced stops the call:
+
+```csharp
+if (KnownKeys.IsExposed(value))   // moved, not replaced: the value is still known outside the vault
+    throw new InvalidOperationException($"'{name}' holds a value that was once in source. Replace it. Refusing to continue.");
+```
+
+#### What the run on the sample found
+
+The sample stops before retirement on purpose, so both sides can be read next to each other. Its guard test allows credential-shaped literals in three files only: the old side awaiting deletion, and the two worklist files. That list only ever gets shorter.
+
+## Where the sample ended up
+
+| Kind of test | Count | What it proves |
+|---|---|---|
+| Keep | 8 | Signing, the webhook and the switch behave the same on both sides |
+| Change | 5 | No key is refused, the signature is HMAC-SHA256, secrets come from the vault, a key that was once in source is refused, a bad switch value stops the application |
+| Weakness | 1 | The old gate still admits a call with no key. Deleted at retirement |
+| As-found pins | 18 | The eighteen anti-patterns still on the worklist |
+| Guard | 1 | Credential-shaped literals exist only where the worklist says |
+| **Total** | **33** | |
+
+## Using the pattern on your own application
+
+#### What you need first
+
+- A build that is clean and a test run you believe.
+- A list of findings, from a scanner, a review or both.
+- A place for secrets, and the people who own it.
+- A named security contact for anything that looks like a live exposure.
+
+#### How to run it
+
+One finding, one branch, the phases in order, one pull request per phase. A person reviews every pull request, and a person with security responsibility reviews Phase 3 and Phase 4. The agent that runs the prompts has no production access. People change vaults, keys and settings.
+
+#### What goes wrong
+
+- **A Keep test pins the weakness.** If it asserts the old signature bytes, no replacement can pass it. Pin what the other party observes.
+- **The switch falls back.** Any path from the new side to the old one at run time puts the weakness back.
+- **The old side is never deleted.** Put the retirement in the same ticket as the swap.
+- **The secret moves and is not revoked.** Moving it changes where it is stored. It does not change who has already seen it.
+- **The code is someone else's.** Hand the finding to its owner through the security team. Do not patch code you do not maintain or deploy.
+- **The finding is a setting, not code.** A vault without audit logs or a server that accepts an old TLS version follows the same phases. The test is a read-only check script, and the change goes through change control.
+- **The details leak.** File and line locations of an open finding belong with the security team, not in a ticket anyone can read.
+
+#### What you end up with
+
+Each closed finding leaves three things behind: Keep tests that describe what the business relies on, a Change test that proves the weakness is gone, and a guard that fails if it comes back.
+
+#### Get the code
+
+The sample, the prompts and the findings list are in the repository: https://github.com/YOLOVibeCode/secops-remediation-pattern. Run `dotnet test`.
+
+A security fix asks everyone to trust that nothing else changed. This pattern replaces that trust with tests, one finding at a time.
