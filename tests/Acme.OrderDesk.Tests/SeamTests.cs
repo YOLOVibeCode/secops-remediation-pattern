@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Acme.OrderDesk.Legacy;
 using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests;
 

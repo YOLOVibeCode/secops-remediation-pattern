@@ -1,3 +1,6 @@
+using Acme.OrderDesk.Security.NewSide;
+using Acme.OrderDesk.Security.OldSide;
+
 namespace Acme.OrderDesk.Security;
 
 public enum Side { Legacy, Replacement }
