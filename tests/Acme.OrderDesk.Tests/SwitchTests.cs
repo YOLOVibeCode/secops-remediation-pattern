@@ -34,4 +34,12 @@ public class SwitchTests
 
         Assert.Throws<InvalidOperationException>(() => SwapSettings.From(config));
     }
+
+    [Fact]
+    public void Change_a_switch_name_that_is_not_understood_stops_the_application()
+    {
+        var config = new Dictionary<string, string> { ["Swap:Signng"] = "Replacement" };   // a typo in the name: the control stays on the old side, unnoticed
+
+        Assert.Throws<InvalidOperationException>(() => SwapSettings.From(config));
+    }
 }
