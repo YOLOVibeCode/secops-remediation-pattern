@@ -126,12 +126,17 @@ Ground rules. They apply to every phase.
 - Failing test first. Write no production code that a test did not ask for.
 - Keep tests stay green in every commit. If one goes red, stop and report. Do not edit the test to make it pass.
 - Move old code behind a seam word for word. Do not tidy it and do not fix it on the way.
+- Start the name of every test you write with its kind: `Keep_`, `Change_`, `Weakness_`, `Guard_`, or the finding id
+  (`{{FINDING_ID}}_`) for a pin of a finding nobody has worked on yet.
+- Every guard has a twin: a test that hands the rule a bad example and shows the rule objecting.
+  A guard that has never failed proves nothing.
 - Never print, copy or commit a real secret, card number or personal record. Refer to file and line. Test data is made up.
 - You have no production access. You change code and tests. People change vaults, keys and settings, through change control.
 - Do not weaken or switch off a check, a log or a scanner to get a test to pass.
 - Anything new uses approved algorithms only: {{APPROVED_CRYPTO}}.
 - If a finding looks like a live exposure, stop. That goes to {{SECURITY_CONTACT}}, not into a commit.
-- End every phase with three lists: what changed, test counts before and after, what you did not do.
+- End every phase with three lists: what changed, test counts by kind before and after, what you did not do.
+  Every number comes from a run, never from memory.
 ```
 
 ## Phase 0: a build, a smoke test and a list you can trust
@@ -144,12 +149,15 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 Phase 0 for {{SOLUTION}}. Change no production code.
 
 1. Build the solution and run every existing test. Report the counts. If the build is not clean, stop there.
-2. Add one smoke test for {{ENTRY_POINT}} that runs without any outside system.
-3. Read {{SCAN_REPORT}} and the code. Write `findings.md`: one row per finding with an id, its class, the file it is in,
+2. Make CI build and test on every operating system the application runs on, and print the count of each kind of
+   test in the run summary. Add the guard, with its twin, that fails on a test written under this pattern that does
+   not say its kind.
+3. Add one smoke test for {{ENTRY_POINT}} that runs without any outside system.
+4. Read {{SCAN_REPORT}} and the code. Write `findings.md`: one row per finding with an id, its class, the file it is in,
    and one sentence that says what must be true when it is fixed. Write that sentence so a test can check it.
-4. Mark each row "as found". Do not rank them and do not fix any.
+5. Mark each row "as found". Do not rank them and do not fix any.
 
-Done when: the build is clean, the smoke test is green, and every row has a property a test can check.
+Done when: the build is clean on every operating system, the smoke test is green, and every row has a property a test can check.
 ```
 
 #### What the run on the sample found
@@ -163,14 +171,20 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 
 Phase 1 for finding {{FINDING_ID}}: pin. Change no production code.
 
-1. Find every caller of the code named in the finding. List them.
+1. Find every caller of the code named in the finding. List them. If there is nothing to pin because {{SOLUTION}}
+   lacks the caller, record or message type the finding is about, first add the smallest piece of application code
+   that reproduces what exists today, as its own commit titled "Phase 0 addendum for {{FINDING_ID}}". It fixes nothing.
 2. Write Keep tests: what the callers rely on today and must still get after the fix. Test what the other party
    observes (the receiver accepts the request, the right caller gets in, the wrong one does not). Do not pin the
-   weakness itself, except once, as a test named `Weakness_...`, so that its removal shows up later.
+   weakness itself, except once, as a test named `Weakness_...`, so that its removal shows up later. If the finding
+   already has an as-found pin, turn it into that test with the same assertion: the behaviour is pinned once.
 3. Where the old output is an exact value that another system checks, capture it from the running code and pin it.
 4. Write the Change test: the sentence from `findings.md`, as a test. It must fail today. Leave it failing.
+   If part of the sentence needs something the old code has nowhere to show (a log to write to), write the part you
+   can, and say which part waits for Phase 3. Do not add production code to make the rest possible.
 
-Done when: Keep tests are green, the Change test is red for the reason in the finding, and no file under {{SOURCE_ROOT}} changed.
+Done when: Keep tests are green, the only red tests are the Change tests, each red for the reason in its finding, and
+nothing under {{SOURCE_ROOT}} changed, apart from a Phase 0 addendum in its own commit.
 ```
 
 Where another system checks an exact value, capture it from the running code and pin it. The old signer in the sample is pinned to the signature it produced on the day it was found. That test protects the old side for as long as it lives.
@@ -196,13 +210,22 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
 
 1. Name the one thing the callers need (a secret, a signature, a yes or no). Write an interface with only that.
-   If it needs a second method, ask whether it is two interfaces.
-2. Move the old code behind the interface as `Legacy{{CONTROL}}`, word for word.
-3. Make every caller ask the interface. No caller may reach the old code directly.
-4. If the control is used by more than one application, put the interface and both sides in {{SHARED_PACKAGE}}.
-5. Run everything. Keep tests are green, the pinned value is unchanged, the Change test is still red.
+   A seam has at most two members. If it needs a third, it is two seams.
+2. If the seam and the old code both use shared types (data types, a logger port), move those first, on their own,
+   to a file above both sides.
+3. Move the old code behind the interface as `Legacy{{CONTROL}}`, word for word, in its own file in the folder that
+   holds old code and nothing else (`OldSide/` in the sample). One file per control, so retiring it is deleting a file.
+   If the old code takes something the seam should not carry (a seed, a clock), it takes it when it is built and the
+   wiring supplies it. That is the only change allowed to the old code. The seam does not grow to carry it.
+4. Make every caller ask the interface. Tests are callers: they ask the seam through the wiring and no assertion
+   changes. No caller may reach the old code directly. Only the wiring (`Swap.cs` in the sample) names a side.
+5. If the control is used by more than one application, put the interface and both sides in {{SHARED_PACKAGE}}.
+6. Run everything. The count of each kind is what it was after Phase 1, guards aside: Keep tests are green, the
+   pinned value is unchanged, the Change test is still red. The seam guards are green: at most two members to a seam, callers take
+   seams and never a side, only the wiring names a side. If there are none yet, write them, each with its twin.
 
-Done when: the old code has exactly one caller, its adapter, and the diff contains moves and no edits.
+Done when: the old code has exactly one caller, its adapter, and the diff contains moves and nothing else, apart from
+the one change step 3 allows.
 ```
 
 Package it when more than one application uses the control. The outage at the top of this article was two applications with one key and two copies of the signing code. One package behind one seam makes that one swap.
@@ -218,15 +241,26 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 
 Phase 3 for finding {{FINDING_ID}}: build the new side. The old side stays live.
 
-1. Make the Keep tests run against both sides of the seam. Add an empty replacement class. Red.
-2. Write the replacement until the Keep tests and the Change test are green on the new side. Green.
+1. Make the Keep tests run against both sides of the seam: one test for each behaviour, run once for each side,
+   not a copy of it. Add an empty replacement class in its own file in the folder that holds new code (`NewSide/` in
+   the sample). Every member throws: an empty class that returns a default can pass the Change test by accident.
+   Run everything. Red. The failures are the Keep cases on the new side and the Change tests, and none are on the
+   old side. Put the red count in the commit message. Do not commit the red state.
+2. If part of the Change test waited for this phase (Phase 1 says which), write it now against the empty class. Red.
+   Then write the replacement until the Keep tests and the Change test are green on the new side. Green.
 3. Fail closed. When the new side cannot do its job (no secret, no key, an error in a check), it refuses.
    It never falls back to the old side and never returns a default.
-4. Add one switch for this control, read from configuration. Missing means the old side. A value that is not
-   understood stops the application.
-5. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}. Do not make those changes.
+4. Add the control to the switch table: one entry, one switch named for the control, read from configuration.
+   Missing means the old side. A switch name or a value that is not understood stops the application, so a
+   misspelled name cannot read as missing. Match names exactly: a number is not a name. If there is no switch table
+   yet, write that test first and watch it fail.
+5. Add the guard, with its twin: a test that fails if the anti-pattern's shape turns up anywhere except the old side
+   and the findings still as found in `findings.md` (its allow-list). Only an anti-pattern with a shape the source
+   shows (a banned call, a literal) gets such a rule. For the others the Change test is the guard, and it stays.
+6. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}. Do not make those changes.
 
-Done when: both sides pass the Keep tests, only the new side passes the Change test, and the switch still points at the old side.
+Done when: both sides pass the Keep tests, only the new side passes the Change test, the guard is green, and the
+switch still points at the old side.
 ```
 
 The new gate starts as no:
@@ -253,11 +287,12 @@ Phase 4 for finding {{FINDING_ID}}: swap, then retire. Each step is its own comm
 
 1. Prepare the change for {{ENVIRONMENT}}: the switch value, the Keep tests to run after it, and the way back
    (the same switch). A person makes the change.
-2. After the agreed window with no failures, write the retirement: delete `Legacy{{CONTROL}}`, the switch and the
-   `Weakness_...` test. The Change test stays.
+2. After the agreed window with no failures, write the retirement: delete the old side's file (`Legacy{{CONTROL}}`),
+   the control's entry in the switch table and the `Weakness_...` test, and take the old side out of the Keep tests.
+   The Keep tests and the Change test stay.
 3. Write the list for {{SECURITY_CONTACT}}: every secret the old side held. Each one was exposed and stays exposed
    until it is revoked, wherever it is stored now.
-4. Add a guard test that fails if the anti-pattern comes back, and shorten its allow-list.
+4. The guard was added in Phase 3 with the old side on its allow-list. Shorten the list: it only ever gets shorter.
 5. Mark the row in `findings.md` as closed, with the name of the Change test.
 
 Done when: the old side is gone from the code, its secrets are on the revocation list, and the guard is green.
