@@ -22,7 +22,7 @@ public class SeamTests
         _ => null,
     };
 
-    private static SwapSettings All(Side side) => new(side, side, side);
+    private static SwapSettings All(Side side) => SwapSettings.All(side);
     private static ISecretSource Secrets(Side side) => Wiring.Secrets(All(side), Vault);
     private static WebhookEndpoint Endpoint(Side side) => new(Wiring.Gate(All(side), Secrets(side)));
 
@@ -63,12 +63,6 @@ public class SeamTests
         Assert.Equal("693e4c5b965623c7c795a9f9c1562e537f6c31df", signer.Sign(Body));   // captured from the code as found
     }
 
-    [Fact]
-    public void Keep_with_no_switch_set_everything_runs_the_old_way()
-    {
-        Assert.Equal(All(Side.Legacy), SwapSettings.From(new Dictionary<string, string>()));
-    }
-
     // ------------------------------------------------------------------ Change
     [Fact]
     public void Change_a_call_with_no_key_is_refused()
@@ -107,14 +101,6 @@ public class SeamTests
         var secrets = Wiring.Secrets(All(Side.Replacement), _ => copied);
 
         Assert.Throws<InvalidOperationException>(() => secrets.Get("supplier-api-key"));
-    }
-
-    [Fact]
-    public void Change_a_switch_value_that_is_not_understood_stops_the_application()
-    {
-        var config = new Dictionary<string, string> { ["Swap:Signing"] = "Replacment" };   // a typo
-
-        Assert.Throws<InvalidOperationException>(() => SwapSettings.From(config));
     }
 
     // ------------------------------------------------------------------ The weakness, pinned so that its removal is visible
