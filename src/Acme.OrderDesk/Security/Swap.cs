@@ -6,7 +6,7 @@ namespace Acme.OrderDesk.Security;
 public enum Side { Legacy, Replacement }
 
 /// <summary>One member for each control that has been through the pattern. Each has its own switch, named Swap:{member}.</summary>
-public enum Control { Secrets, Signing, WebhookGate }
+public enum Control { Secrets, Signing, WebhookGate, RefundApproval, OrderAccess, ResetTokens, Greeting, ProfileUpdates, ErrorPages }
 
 /// <summary>Which side of each seam is live. One switch per control, read from configuration.</summary>
 public sealed class SwapSettings
@@ -52,4 +52,24 @@ public static class Wiring
 
     public static IWebhookGate Gate(SwapSettings swap, ISecretSource secrets) =>
         swap[Control.WebhookGate] == Side.Replacement ? new DenyByDefaultGate(secrets) : new LegacyWebhookGate(secrets);
+
+    public static IRefundApproval RefundApproval(SwapSettings swap) =>
+        swap[Control.RefundApproval] == Side.Replacement ? new FailClosedRefundApproval() : new LegacyRefundApproval();
+
+    public static IOrderReader OrderReader(SwapSettings swap, IReadOnlyDictionary<string, Order> orders) =>
+        swap[Control.OrderAccess] == Side.Replacement ? new OwnerOnlyOrderReader(orders) : new LegacyOrderReader(orders);
+
+    /// <summary>The seed is for the old side only. The new side has no use for one.</summary>
+    public static IResetTokens ResetTokens(SwapSettings swap, Func<int> legacySeed) =>
+        swap[Control.ResetTokens] == Side.Replacement ? new CryptoResetTokens() : new LegacyResetTokens(legacySeed);
+
+    public static IGreeter Greeter(SwapSettings swap) =>
+        swap[Control.Greeting] == Side.Replacement ? new EncodingGreeter() : new LegacyGreeter();
+
+    public static IProfileUpdates ProfileUpdates(SwapSettings swap) =>
+        swap[Control.ProfileUpdates] == Side.Replacement ? new NamedFieldsProfileUpdates() : new LegacyProfileUpdates();
+
+    public static IErrorPages ErrorPages(SwapSettings swap, ILog log, Func<string>? newReference = null) =>
+        swap[Control.ErrorPages] != Side.Replacement ? new LegacyErrorPages()
+        : newReference is null ? new ReferenceIdErrorPages(log) : new ReferenceIdErrorPages(log, newReference);
 }

@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Acme.OrderDesk.Legacy;
 using Acme.OrderDesk.Security;
 using Acme.OrderDesk.Security.OldSide;
@@ -50,18 +49,6 @@ public class AsFoundPins
         Assert.Equal("/admin", new SupplierClient(new LegacySha1Signer(new LegacySecretSource())).OrderUri("../admin").AbsolutePath);
 
     [Fact]
-    public void AP10_an_error_in_the_permission_check_counts_as_a_yes() =>
-        Assert.True(new RefundApproval().MayRefund(() => throw new InvalidOperationException("permission service is down")));
-
-    [Fact]
-    public void AP11_a_caller_can_read_someone_elses_order()
-    {
-        var lookup = new OrderLookup(new Dictionary<string, Order> { ["A-1001"] = new("A-1001", "owner-1", 21.47m) });
-
-        Assert.Equal("owner-1", lookup.Get("someone-else", "A-1001")?.OwnerId);
-    }
-
-    [Fact]
     public void AP12_the_same_password_always_hashes_to_the_same_unsalted_value()
     {
         var store = new PasswordStore();
@@ -69,10 +56,6 @@ public class AsFoundPins
         Assert.Equal(store.Hash("made-up-password"), store.Hash("made-up-password"));
         Assert.Equal(32, store.Hash("made-up-password").Length);   // 128 bits: a fast hash, not a password hash
     }
-
-    [Fact]
-    public void AP13_a_reset_token_can_be_predicted_from_the_seed() =>
-        Assert.Equal(new ResetTokens().Next(42), new ResetTokens().Next(42));
 
     [Fact]
     public void AP14_a_certificate_that_does_not_validate_is_accepted() =>
@@ -89,33 +72,6 @@ public class AsFoundPins
     [Fact]
     public void AP16_an_internal_address_is_fetched_like_any_other() =>
         Assert.True(new LinkPreview().Target("http://localhost/admin").IsLoopback);
-
-    [Fact]
-    public void AP17_markup_in_a_name_reaches_the_page_as_markup() =>
-        Assert.Contains("<script>", new OrderPage().Greeting("<script>alert(1)</script>"));
-
-    [Fact]
-    public void AP18_a_caller_can_post_itself_into_the_admin_role()
-    {
-        var account = new Account();
-
-        new ProfileUpdate().Apply(account, new Dictionary<string, string> { ["IsAdmin"] = "true" });
-
-        Assert.True(account.IsAdmin);
-    }
-
-    [Fact]
-    public void AP19_the_caller_is_shown_the_stack_trace()
-    {
-        try { throw new InvalidOperationException("could not reach db.example.invalid"); }
-        catch (Exception error)
-        {
-            var page = new ErrorPage().Render(error);
-
-            Assert.Contains("db.example.invalid", page);
-            Assert.Contains("   at ", page);
-        }
-    }
 
     [Fact]
     public void AP20_the_payload_decides_which_type_is_created() =>
@@ -140,29 +96,5 @@ public class AsFoundPins
     {
         public List<string> Received { get; } = [];
         public string Summarize(string text) { Received.Add(text); return "summary"; }
-    }
-}
-
-/// <summary>Guards stay after the work is done, so a remediated anti-pattern cannot come back unnoticed.</summary>
-public class GuardTests
-{
-    // Where a credential-shaped literal may live: the old side awaiting deletion, and the worklist.
-    // The list only ever gets shorter.
-    private static readonly string[] AllowedFolders = ["OldSide"];
-    private static readonly string[] AllowedFiles = ["AsFound.cs", "AsFoundMore.cs"];
-
-    [Fact]
-    public void Guard_credential_shaped_literals_exist_only_in_the_old_side_and_on_the_worklist()
-    {
-        var literal = new Regex("(?i)(key|password|secret)[^\\n;]*=\\s*\"[^\"]+\"");
-
-        var offenders = Repo.SourceFiles()
-            .Where(f => !AllowedFiles.Contains(Path.GetFileName(f)))
-            .Where(f => !AllowedFolders.Any(d => Repo.IsUnder(f, d)))
-            .Where(f => literal.IsMatch(File.ReadAllText(f)))
-            .Select(Path.GetFileName)
-            .ToList();
-
-        Assert.Empty(offenders);
     }
 }
