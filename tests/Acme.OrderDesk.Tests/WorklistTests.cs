@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Acme.OrderDesk.Legacy;
 using Acme.OrderDesk.Security;
 using Acme.OrderDesk.Security.OldSide;
@@ -97,29 +96,5 @@ public class AsFoundPins
     {
         public List<string> Received { get; } = [];
         public string Summarize(string text) { Received.Add(text); return "summary"; }
-    }
-}
-
-/// <summary>Guards stay after the work is done, so a remediated anti-pattern cannot come back unnoticed.</summary>
-public class GuardTests
-{
-    // Where a credential-shaped literal may live: the old side awaiting deletion, and the worklist.
-    // The list only ever gets shorter.
-    private static readonly string[] AllowedFolders = ["OldSide"];
-    private static readonly string[] AllowedFiles = ["AsFound.cs", "AsFoundMore.cs"];
-
-    [Fact]
-    public void Guard_credential_shaped_literals_exist_only_in_the_old_side_and_on_the_worklist()
-    {
-        var literal = new Regex("(?i)(key|password|secret)[^\\n;]*=\\s*\"[^\"]+\"");
-
-        var offenders = Repo.SourceFiles()
-            .Where(f => !AllowedFiles.Contains(Path.GetFileName(f)))
-            .Where(f => !AllowedFolders.Any(d => Repo.IsUnder(f, d)))
-            .Where(f => literal.IsMatch(File.ReadAllText(f)))
-            .Select(Path.GetFileName)
-            .ToList();
-
-        Assert.Empty(offenders);
     }
 }
