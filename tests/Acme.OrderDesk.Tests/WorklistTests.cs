@@ -155,25 +155,14 @@ public class GuardTests
     public void Guard_credential_shaped_literals_exist_only_in_the_old_side_and_on_the_worklist()
     {
         var literal = new Regex("(?i)(key|password|secret)[^\\n;]*=\\s*\"[^\"]+\"");
-        var source = Path.Combine(Root(), "src");
-        var generated = new[] { "bin", "obj" }.Select(d => Path.DirectorySeparatorChar + d + Path.DirectorySeparatorChar).ToArray();
 
-        var offenders = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !generated.Any(f.Contains))
+        var offenders = Repo.SourceFiles()
             .Where(f => !AllowedFiles.Contains(Path.GetFileName(f)))
-            .Where(f => !AllowedFolders.Any(d => f.Contains(Path.DirectorySeparatorChar + d + Path.DirectorySeparatorChar)))
+            .Where(f => !AllowedFolders.Any(d => Repo.IsUnder(f, d)))
             .Where(f => literal.IsMatch(File.ReadAllText(f)))
             .Select(Path.GetFileName)
             .ToList();
 
         Assert.Empty(offenders);
-    }
-
-    private static string Root()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            if (Directory.Exists(Path.Combine(dir.FullName, "src")) && Directory.Exists(Path.Combine(dir.FullName, "prompts")))
-                return dir.FullName;
-        throw new InvalidOperationException("Repository root not found.");
     }
 }
