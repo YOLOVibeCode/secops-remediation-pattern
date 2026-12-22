@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Acme.OrderDesk.Legacy;
 using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests;
 
@@ -145,32 +146,23 @@ public class AsFoundPins
 /// <summary>Guards stay after the work is done, so a remediated anti-pattern cannot come back unnoticed.</summary>
 public class GuardTests
 {
-    // Files allowed to hold a credential-shaped literal: the old side awaiting deletion, and the worklist.
+    // Where a credential-shaped literal may live: the old side awaiting deletion, and the worklist.
     // The list only ever gets shorter.
-    private static readonly string[] Allowed = ["LegacyAdapters.cs", "AsFound.cs", "AsFoundMore.cs"];
+    private static readonly string[] AllowedFolders = ["OldSide"];
+    private static readonly string[] AllowedFiles = ["AsFound.cs", "AsFoundMore.cs"];
 
     [Fact]
-    public void Credential_shaped_literals_exist_only_in_files_on_the_worklist()
+    public void Guard_credential_shaped_literals_exist_only_in_the_old_side_and_on_the_worklist()
     {
         var literal = new Regex("(?i)(key|password|secret)[^\\n;]*=\\s*\"[^\"]+\"");
-        var source = Path.Combine(Root(), "src");
-        var generated = new[] { "bin", "obj" }.Select(d => Path.DirectorySeparatorChar + d + Path.DirectorySeparatorChar).ToArray();
 
-        var offenders = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !generated.Any(f.Contains))
-            .Where(f => !Allowed.Contains(Path.GetFileName(f)))
+        var offenders = Repo.SourceFiles()
+            .Where(f => !AllowedFiles.Contains(Path.GetFileName(f)))
+            .Where(f => !AllowedFolders.Any(d => Repo.IsUnder(f, d)))
             .Where(f => literal.IsMatch(File.ReadAllText(f)))
             .Select(Path.GetFileName)
             .ToList();
 
         Assert.Empty(offenders);
-    }
-
-    private static string Root()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            if (Directory.Exists(Path.Combine(dir.FullName, "src")) && Directory.Exists(Path.Combine(dir.FullName, "prompts")))
-                return dir.FullName;
-        throw new InvalidOperationException("Repository root not found.");
     }
 }

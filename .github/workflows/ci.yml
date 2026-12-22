@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test SecOpsPattern.slnx --nologo --logger "trx;LogFileName=tests.trx" --results-directory artifacts/tests
+
+      # Runs even when a test fails, so one run reports everything. The kind of a test is the start of its name.
+      - name: Count the tests by kind
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          trx=$(find artifacts/tests -name '*.trx' | head -n 1)
+          {
+            echo "### Tests on ${{ matrix.os }}"
+            echo
+            echo "| Kind | Tests | Failed |"
+            echo "|---|---|---|"
+            grep -o 'testName="[^"]*"[^>]*outcome="[^"]*"' "$trx" \
+              | sed -E 's/testName="([^"]*)".*outcome="([^"]*)"/\1|\2/' \
+              | awk -F'|' '{ n = index($1, "("); name = n > 0 ? substr($1, 1, n - 1) : $1; m = split(name, a, "."); method = a[m];
+                             kind = method ~ /^Keep_/ ? "Keep" : method ~ /^Change_/ ? "Change" : method ~ /^Weakness_/ ? "Weakness" : method ~ /^Guard_/ ? "Guard" : method ~ /^AP[0-9][0-9]_/ ? "Pin" : "Other";
+                             total[kind]++; if ($2 != "Passed") failed[kind]++ }
+                       END { for (k in total) printf "| %s | %d | %d |\n", k, total[k], failed[k] }' | sort
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results-${{ matrix.os }}
+          path: artifacts/tests
