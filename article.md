@@ -32,20 +32,20 @@ The sample is Acme OrderDesk, a small .NET library that talks to a supplier, tak
 | AP07 | Personal data | Contact details hard-coded, and sent to an outside service | Only approved fields leave. No real person appears in source | As found |
 | AP08 | Injection | SQL and URL paths built by joining text | Values travel as parameters and encoded path segments | As found |
 | AP09 | Logging | Whole payloads logged | Log lines carry named fields only | As found |
-| AP10 | Fail closed | An error inside a check counts as a pass | An error inside a check is a refusal | As found |
-| AP11 | Object-level authorization | Any caller can read any order by its id | An order is returned only to its owner | As found |
+| AP10 | Fail closed | An error inside a check counts as a pass | An error inside a check is a refusal | Swapped, old side still present |
+| AP11 | Object-level authorization | Any caller can read any order by its id | An order is returned only to its owner | Swapped, old side still present |
 | AP12 | Password storage | Passwords hashed with a fast hash and no salt | Passwords are stored with a slow, salted password hash | As found |
-| AP13 | Randomness | Reset tokens from a guessable generator | Tokens come from a cryptographic random source | As found |
+| AP13 | Randomness | Reset tokens from a guessable generator | Tokens come from a cryptographic random source | Swapped, old side still present |
 | AP14 | Transport | Every server certificate is accepted | A certificate that does not validate ends the connection | As found |
 | AP15 | Path traversal | File names taken straight from the request | A path outside the folder is refused | As found |
 | AP16 | Server-side request forgery | The server fetches any address it is handed | Only listed hosts are fetched | As found |
-| AP17 | Cross-site scripting | Customer text written into the page as markup | Text is encoded on output | As found |
-| AP18 | Mass assignment | Every posted field is copied onto the account | The caller can set named fields only | As found |
-| AP19 | Error handling | The caller is shown the exception and stack trace | The caller gets a reference id, and the detail goes to the log | As found |
+| AP17 | Cross-site scripting | Customer text written into the page as markup | Text is encoded on output | Swapped, old side still present |
+| AP18 | Mass assignment | Every posted field is copied onto the account | The caller can set named fields only | Swapped, old side still present |
+| AP19 | Error handling | The caller is shown the exception and stack trace | The caller gets a reference id, and the detail goes to the log | Swapped, old side still present |
 | AP20 | Deserialization | The payload names the type to create | Only known message types are read | As found |
 | AP21 | Known keys | A vendor's quick-start key, the same in every environment, and keys that were once in source still accepted | Each environment has its own key. A key that was ever exposed is refused | As found. The new side refuses keys that were in source |
 
-Every key, password, address and card field in the sample is a made-up placeholder. Three of the twenty-one have been taken through the pattern. Eighteen are left as found, each pinned by a test, so the pattern can be run on them.
+Every key, password, address and card field in the sample is a made-up placeholder. Nine of the twenty-one have been taken through the pattern. Twelve are left as found, each pinned by a test, so the pattern can be run on them.
 
 #### What a weak check costs
 
@@ -177,7 +177,7 @@ Where another system checks an exact value, capture it from the running code and
 
 #### What the run on the sample found
 
-The eighteen anti-patterns still on the worklist each got a pin. The injection pin is the shortest way to show a finding to someone who doubts it:
+The twelve anti-patterns still on the worklist each got a pin. The injection pin is the shortest way to show a finding to someone who doubts it:
 
 ```csharp
 [Fact]
@@ -209,7 +209,7 @@ Package it when more than one application uses the control. The outage at the to
 
 #### What the run on the sample found
 
-Three seams, three adapters holding the old code, and two callers that no longer know how signing or checking is done. The pinned signature did not move.
+Nine seams, nine adapters holding the old code, and two callers that no longer know how signing or checking is done. The pinned signature did not move.
 
 ## Phase 3: build the new side
 
@@ -242,7 +242,7 @@ The switch is where security work differs most from modernization. A missing swi
 
 #### What the run on the sample found
 
-With the old code behind the seams and the new classes empty, six tests failed, every one of them on the new side. With the new side written, the whole suite is green: 33 of 33.
+With the old code behind the seams and the nine new classes empty (every member throws), 31 of the 92 tests failed, every one of them on the new side. With the new side written, the whole suite is green: 92 of 92.
 
 ## Phase 4: swap, then retire
 
@@ -276,18 +276,18 @@ if (KnownKeys.IsExposed(value))   // moved, not replaced: the value is still kno
 
 #### What the run on the sample found
 
-The sample stops before retirement on purpose, so both sides can be read next to each other. Its guard test allows credential-shaped literals in three files only: the old side awaiting deletion, and the two worklist files. That list only ever gets shorter.
+The sample stops before retirement on purpose, so both sides can be read next to each other. Its guard test allows credential-shaped literals in eleven files only: the nine files of the old side awaiting deletion, and the two worklist files. That list only ever gets shorter.
 
 ## Where the sample ended up
 
 | Kind of test | Count | What it proves |
 |---|---|---|
-| Keep | 8 | Signing, the webhook and the switch behave the same on both sides |
-| Change | 5 | No key is refused, the signature is HMAC-SHA256, secrets come from the vault, a key that was once in source is refused, a bad switch value stops the application |
-| Weakness | 1 | The old gate still admits a call with no key. Deleted at retirement |
-| As-found pins | 18 | The eighteen anti-patterns still on the worklist |
-| Guard | 1 | Credential-shaped literals exist only where the worklist says |
-| **Total** | **33** | |
+| Keep | 41 | Signing, the webhook, refunds, order reads, reset tokens, greetings, profile updates, error pages and the switches behave the same on both sides |
+| Change | 18 | No key is refused, the signature is HMAC-SHA256, secrets come from the vault, a key that was once in source is refused, an error inside a check is a refusal, someone else gets nothing, a token carries at least 128 bits and no two are alike, a name never becomes markup, a caller cannot post itself into the admin role, the caller gets a reference and not the detail, and a switch name or value that is not understood stops the application |
+| Weakness | 7 | The old side still has the weakness: a call with no key gets in, an error counts as a yes, a caller can read someone else's order, the same seed gives the same token, markup reaches the page, a caller can post itself into the admin role, the stack trace is shown. Each is deleted at retirement |
+| As-found pins | 12 | The twelve anti-patterns still on the worklist |
+| Guard | 14 | The interface rules hold (seams of at most two members, callers take seams and never a side, only the wiring names a side, every test says its kind), and three anti-patterns exist only where the worklist says. Each rule has a twin test that shows it objecting to a bad example |
+| **Total** | **92** | |
 
 ## Using the pattern on your own application
 
