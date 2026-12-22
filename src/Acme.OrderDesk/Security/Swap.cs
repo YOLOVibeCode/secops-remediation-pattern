@@ -20,15 +20,25 @@ public sealed class SwapSettings
 
     public static SwapSettings All(Side side) => new(Enum.GetValues<Control>().ToDictionary(c => c, _ => side));
 
-    public static SwapSettings From(IReadOnlyDictionary<string, string> config) =>
-        new(Enum.GetValues<Control>().ToDictionary(c => c, c => Read(config, Prefix + c)));
-
     // A missing switch means the old way: nothing changes until someone says so.
-    // A value that is not understood stops the application: a typo must not choose a side.
-    private static Side Read(IReadOnlyDictionary<string, string> config, string name) =>
-        !config.TryGetValue(name, out var text) ? Side.Legacy
-        : Enum.TryParse<Side>(text, ignoreCase: true, out var side) && Enum.IsDefined(side) ? side
-        : throw new InvalidOperationException($"{name} must be Legacy or Replacement, not '{text}'.");
+    // Anything that is not understood stops the application, a name as much as a value:
+    // a typo must not choose a side, and must not leave a control on the old side unnoticed.
+    public static SwapSettings From(IReadOnlyDictionary<string, string> config)
+    {
+        var sides = Enum.GetValues<Control>().ToDictionary(c => c, _ => Side.Legacy);
+        foreach (var (name, text) in config.Where(entry => entry.Key.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)))
+        {
+            var control = Named<Control>(name[Prefix.Length..])
+                ?? throw new InvalidOperationException($"{name} does not name a control.");
+            sides[control] = Named<Side>(text)
+                ?? throw new InvalidOperationException($"{name} must be Legacy or Replacement, not '{text}'.");
+        }
+        return new(sides);
+    }
+
+    // Exact names only. A number such as "1" is not a name.
+    private static T? Named<T>(string text) where T : struct, Enum =>
+        Enum.GetNames<T>().Where(n => n.Equals(text, StringComparison.OrdinalIgnoreCase)).Select(Enum.Parse<T>).Cast<T?>().FirstOrDefault();
 }
 
 /// <summary>The only place that knows both sides exist. There is no fallback from one side to the other at run time.</summary>
