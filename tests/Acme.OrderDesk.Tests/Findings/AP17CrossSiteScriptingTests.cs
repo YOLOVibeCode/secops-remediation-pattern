@@ -1,13 +1,16 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Acme.OrderDesk.Legacy;
+using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests.Findings;
 
 /// <summary>AP17 cross-site scripting. Text is encoded on output.</summary>
 public class AP17CrossSiteScriptingTests
 {
-    private static string Greeting(string name) => new OrderPage().Greeting(name);
+    private static IGreeter Greeter() => new LegacyGreeter();
+
+    private static string Greeting(string name) => Greeter().Greeting(name);
 
     /// <summary>What a browser shows: the text between the tags, with its entities read.</summary>
     private static string Shown(string html) => WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*>", ""));

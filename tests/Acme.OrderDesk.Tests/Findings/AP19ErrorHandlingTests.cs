@@ -1,4 +1,5 @@
-using Acme.OrderDesk.Legacy;
+using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests.Findings;
 
@@ -11,7 +12,9 @@ public class AP19ErrorHandlingTests
         catch (Exception error) { return error; }
     }
 
-    private static string Render(Exception error) => new ErrorPage().Render(error);
+    private static IErrorPages Pages() => new LegacyErrorPages();
+
+    private static string Render(Exception error) => Pages().Render(error);
 
     [Fact]
     public void Keep_the_caller_is_told_that_something_went_wrong() => Assert.StartsWith("Something went wrong", Render(Failure()));

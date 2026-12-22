@@ -1,4 +1,5 @@
-using Acme.OrderDesk.Legacy;
+using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests.Findings;
 
@@ -6,7 +7,9 @@ namespace Acme.OrderDesk.Tests.Findings;
 public class AP13RandomnessTests
 {
     // The caller as it stands: it hands over a seed, and a clock reading is the usual one. Anyone can guess it.
-    private static string Next() => new ResetTokens().Next(42);
+    private static IResetTokens Tokens() => new LegacyResetTokens(() => 42);
+
+    private static string Next() => Tokens().Next();
 
     private static int Bytes(string token)
     {

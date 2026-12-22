@@ -1,11 +1,14 @@
-using Acme.OrderDesk.Legacy;
+using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests.Findings;
 
 /// <summary>AP10 fail closed. An error inside a check is a refusal.</summary>
 public class AP10FailClosedTests
 {
-    private static bool MayRefund(Func<bool> permissionCheck) => new RefundApproval().MayRefund(permissionCheck);
+    private static IRefundApproval Approval() => new LegacyRefundApproval();
+
+    private static bool MayRefund(Func<bool> permissionCheck) => Approval().MayRefund(permissionCheck);
 
     private static bool TheServiceIsDown() => throw new InvalidOperationException("permission service is down");
 

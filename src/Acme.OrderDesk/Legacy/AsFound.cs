@@ -5,11 +5,6 @@ namespace Acme.OrderDesk.Legacy;
 // Everything in this file is "as found": seven anti-patterns still waiting for their turn through the pattern.
 // Every value is a made-up placeholder. Nothing here is a real key, password, card or person.
 
-public record PaymentRequest(string OrderId, string CardNumber, string SecurityCode, decimal Amount);
-public record Customer(string Name, string Email, string Phone);
-public interface ILog { void Info(string message); }
-public interface IOutsideSummarizer { string Summarize(string text); }
-
 public class OrderRepository
 {
     // AP02 identity: a user name and password in a connection string, where a managed identity belongs.
@@ -47,13 +42,3 @@ public class FeedbackService(IOutsideSummarizer summarizer)
     }
 }
 
-public class RefundApproval
-{
-    // AP10 fail closed: an error inside the permission check is swallowed, and the refund goes ahead.
-    public bool MayRefund(Func<bool> permissionCheck)
-    {
-        try { if (!permissionCheck()) return false; }
-        catch (Exception) { /* carry on */ }
-        return true;
-    }
-}

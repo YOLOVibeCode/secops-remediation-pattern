@@ -1,14 +1,17 @@
-using Acme.OrderDesk.Legacy;
+using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests.Findings;
 
 /// <summary>AP18 mass assignment. The caller can set named fields only.</summary>
 public class AP18MassAssignmentTests
 {
+    private static IProfileUpdates Updates() => new LegacyProfileUpdates();
+
     private static Account Apply(string field, string value)
     {
         var account = new Account();
-        new ProfileUpdate().Apply(account, new Dictionary<string, string> { [field] = value });
+        Updates().Apply(account, new Dictionary<string, string> { [field] = value });
         return account;
     }
 

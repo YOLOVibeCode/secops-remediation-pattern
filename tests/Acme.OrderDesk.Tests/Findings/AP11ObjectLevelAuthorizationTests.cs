@@ -1,4 +1,5 @@
-using Acme.OrderDesk.Legacy;
+using Acme.OrderDesk.Security;
+using Acme.OrderDesk.Security.OldSide;
 
 namespace Acme.OrderDesk.Tests.Findings;
 
@@ -11,7 +12,9 @@ public class AP11ObjectLevelAuthorizationTests
         ["A-2000"] = new("A-2000", "", 5.00m),   // a record with no owner: bad data, and it must not open to a caller with no name
     };
 
-    private static Order? Get(string callerId, string orderId) => new OrderLookup(Orders).Get(callerId, orderId);
+    private static IOrderReader Reader() => new LegacyOrderReader(Orders);
+
+    private static Order? Get(string callerId, string orderId) => Reader().Get(callerId, orderId);
 
     [Fact]
     public void Keep_the_owner_gets_the_order() => Assert.Equal("A-1001", Get("owner-1", "A-1001")?.Id);
