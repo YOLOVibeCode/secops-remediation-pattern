@@ -15,7 +15,8 @@ Phase 1 for finding {{FINDING_ID}}: pin. Change no production code, except the a
    If the sentence is that something is refused, the test also shows a legitimate call getting through, so that a
    class that refuses everything cannot pass it.
    If part of the sentence needs something the old code has nowhere to show (a log to write to), write the part you
-   can, and say which part waits for Phase 3. Do not add production code to make the rest possible.
+   can, and say which part waits for Phase 3 in the commit message of the Change test: Phase 3 looks for it there.
+   Do not add production code to make the rest possible.
 
 Done when: Keep tests are green, the only red tests are the Change tests, each red for the reason in its finding, and
 nothing under {{SOURCE_ROOT}} changed, apart from a Phase 0 addendum in its own commit.

@@ -4,6 +4,8 @@ Ground rules. They apply to every phase.
 - Failing test first. Write no production code that a test did not ask for. A Keep test pins what exists, so it
   starts green. A move adds no behaviour, so its failing test is the build: change the tests to ask the seam first.
 - Keep tests stay green in every commit. If one goes red, stop and report. Do not edit the test to make it pass.
+  A Keep test may change to take a side of the seam, or to catch a defect it would miss; it never changes to turn a
+  red run green.
 - Move old code behind a seam word for word. Do not tidy it and do not fix it on the way.
 - Start the name of every test you write with its kind:
   - `Keep_` what callers rely on. Green before the fix and after, on both sides of the seam.

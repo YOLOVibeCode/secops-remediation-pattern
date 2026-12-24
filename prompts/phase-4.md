@@ -11,6 +11,7 @@ Phase 4 for finding {{FINDING_ID}}: swap, then retire. Each step is its own comm
 3. Write the list for {{SECURITY_CONTACT}}: every secret the old side held. Each one was exposed and stays exposed
    until it is revoked, wherever it is stored now.
 4. The guard was added in Phase 3 with the old side on its allow-list. Shorten the list: it only ever gets shorter.
-5. Set the row's state in `findings.md` to "Closed", and add the name of the Change test.
+5. Set the row's state in `findings.md` to "Closed", add the name of the Change test, and set the File cell to the
+   file of the new side.
 
 Done when: the old side is gone from the code, its secrets are on the revocation list, and the guard is green.
