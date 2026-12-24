@@ -5,7 +5,7 @@ using Acme.OrderDesk.Security.OldSide;
 namespace Acme.OrderDesk.Tests;
 
 /// <summary>
-/// Pins for the eighteen anti-patterns still on the worklist, exactly as found.
+/// Pins for the anti-patterns still on the worklist, exactly as found.
 /// When one goes through the pattern, its pin is replaced by Keep tests and a Change test.
 /// </summary>
 public class AsFoundPins

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Acme.OrderDesk.Legacy;
 
-// Everything in this file is "as found": seven anti-patterns still waiting for their turn through the pattern.
+// Everything in this file is "as found": anti-patterns still waiting for their turn through the pattern.
 // Every value is a made-up placeholder. Nothing here is a real key, password, card or person.
 
 public class OrderRepository
