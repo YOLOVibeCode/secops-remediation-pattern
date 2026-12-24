@@ -1,8 +1,9 @@
 Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 
-Phase 1 for finding {{FINDING_ID}}: pin. Change no production code.
+Phase 1 for finding {{FINDING_ID}}: pin. Change no production code, except the addendum in step 1.
 
-1. Find every caller of the code named in the finding. List them. If there is nothing to pin because {{SOLUTION}}
+1. Find the code the finding names (the file is in its row in `findings.md`) and every caller of it. List the callers
+   in the commit message of the Keep tests: Phase 2 needs them. If there is nothing to pin because {{SOLUTION}}
    lacks the caller, record or message type the finding is about, first add the smallest piece of application code
    that reproduces what exists today, as its own commit titled "Phase 0 addendum for {{FINDING_ID}}". It fixes nothing.
 2. Write Keep tests: what the callers rely on today and must still get after the fix. Test what the other party
@@ -11,6 +12,8 @@ Phase 1 for finding {{FINDING_ID}}: pin. Change no production code.
    already has an as-found pin, turn it into that test with the same assertion: the behaviour is pinned once.
 3. Where the old output is an exact value that another system checks, capture it from the running code and pin it.
 4. Write the Change test: the sentence from `findings.md`, as a test. It must fail today. Leave it failing.
+   If the sentence is that something is refused, the test also shows a legitimate call getting through, so that a
+   class that refuses everything cannot pass it.
    If part of the sentence needs something the old code has nowhere to show (a log to write to), write the part you
    can, and say which part waits for Phase 3. Do not add production code to make the rest possible.
 

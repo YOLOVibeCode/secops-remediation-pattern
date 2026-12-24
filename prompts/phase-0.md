@@ -8,7 +8,7 @@ Phase 0 for {{SOLUTION}}. Change no production code.
    not say its kind.
 3. Add one smoke test for {{ENTRY_POINT}} that runs without any outside system.
 4. Read {{SCAN_REPORT}} and the code. Write `findings.md`: one row per finding with an id, its class, the file it is in,
-   and one sentence that says what must be true when it is fixed. Write that sentence so a test can check it.
-5. Mark each row "as found". Do not rank them and do not fix any.
+   one sentence that says what must be true when it is fixed, and its state. Write the sentence so a test can check it.
+5. Set every state to "As found". Do not rank the rows and do not fix any.
 
 Done when: the build is clean on every operating system, the smoke test is green, and every row has a property a test can check.
