@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Acme.OrderDesk.Legacy;
 
-// Ten more anti-patterns, as found, waiting for their turn through the pattern. Made-up values throughout.
+// More anti-patterns, as found, waiting for their turn through the pattern. Made-up values throughout.
 
 public class PasswordStore
 {
