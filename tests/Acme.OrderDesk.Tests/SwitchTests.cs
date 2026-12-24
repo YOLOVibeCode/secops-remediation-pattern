@@ -42,4 +42,28 @@ public class SwitchTests
 
         Assert.Throws<InvalidOperationException>(() => SwapSettings.From(config));
     }
+
+    [Fact]
+    public void Keep_a_switch_name_that_is_a_number_stops_the_application()
+    {
+        // Signing is the second control, so a reader that parsed numbers would take Swap:1 for Swap:Signing.
+        var spelledOut = new Dictionary<string, string> { ["Swap:Signing"] = "Replacement" };
+        Assert.Equal(Side.Replacement, SwapSettings.From(spelledOut)[Control.Signing]);
+
+        var asNumber = new Dictionary<string, string> { ["Swap:1"] = "Replacement" };
+
+        Assert.Throws<InvalidOperationException>(() => SwapSettings.From(asNumber));
+    }
+
+    [Fact]
+    public void Keep_a_switch_value_that_is_a_number_stops_the_application()
+    {
+        // Replacement is the second side, so a reader that parsed numbers would take "1" for "Replacement".
+        var spelledOut = new Dictionary<string, string> { ["Swap:Signing"] = "Replacement" };
+        Assert.Equal(Side.Replacement, SwapSettings.From(spelledOut)[Control.Signing]);
+
+        var asNumber = new Dictionary<string, string> { ["Swap:Signing"] = "1" };
+
+        Assert.Throws<InvalidOperationException>(() => SwapSettings.From(asNumber));
+    }
 }
