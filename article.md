@@ -43,7 +43,7 @@ The sample is Acme OrderDesk, a small .NET library that talks to a supplier, tak
 | AP18 | Mass assignment | `Security/OldSide/ProfileUpdates.cs` | Every posted field is copied onto the account | The caller can set named fields only | New side built, switch on the old side |
 | AP19 | Error handling | `Security/OldSide/ErrorPages.cs` | The caller is shown the exception and stack trace | The caller gets a reference id, and the detail goes to the log | New side built, switch on the old side |
 | AP20 | Deserialization | `Legacy/AsFoundMore.cs` | The payload names the type to create | Only known message types are read | As found |
-| AP21 | Known keys | `Legacy/AsFoundMore.cs` | A vendor's quick-start key, the same in every environment, and keys that were once in source still accepted | Each environment has its own key. A key that was ever exposed is refused | As found. The new side refuses keys that were in source |
+| AP21 | Known keys | `Legacy/AsFoundMore.cs` | A vendor's quick-start key, the same in every environment, and keys that were once in source still accepted | Each environment has its own key. A key that was ever exposed is refused | As found |
 
 **File** is where the code the row names is today, relative to `src/Acme.OrderDesk/`. Where a finding has a new side, the as-found code is in `Security/OldSide/` and the replacement is in `Security/NewSide/` under the same file name.
 
