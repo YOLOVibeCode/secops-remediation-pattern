@@ -137,6 +137,8 @@ Ground rules. They apply to every phase.
 - Failing test first. Write no production code that a test did not ask for. A Keep test pins what exists, so it
   starts green. A move adds no behaviour, so its failing test is the build: change the tests to ask the seam first.
 - Keep tests stay green in every commit. If one goes red, stop and report. Do not edit the test to make it pass.
+  A Keep test may change to take a side of the seam, or to catch a defect it would miss; it never changes to turn a
+  red run green.
 - Move old code behind a seam word for word. Do not tidy it and do not fix it on the way.
 - Start the name of every test you write with its kind:
   - `Keep_` what callers rely on. Green before the fix and after, on both sides of the seam.
@@ -202,7 +204,8 @@ Phase 1 for finding {{FINDING_ID}}: pin. Change no production code, except the a
    If the sentence is that something is refused, the test also shows a legitimate call getting through, so that a
    class that refuses everything cannot pass it.
    If part of the sentence needs something the old code has nowhere to show (a log to write to), write the part you
-   can, and say which part waits for Phase 3. Do not add production code to make the rest possible.
+   can, and say which part waits for Phase 3 in the commit message of the Change test: Phase 3 looks for it there.
+   Do not add production code to make the rest possible.
 
 Done when: Keep tests are green, the only red tests are the Change tests, each red for the reason in its finding, and
 nothing under {{SOURCE_ROOT}} changed, apart from a Phase 0 addendum in its own commit.
@@ -246,9 +249,10 @@ Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
 6. Run everything. The count of each kind is what it was after Phase 1, guards aside: Keep tests are green, the
    pinned value is unchanged, the Change test is still red. The seam guards are green: at most two members to a seam, callers take
    seams and never a side, only the wiring names a side. If there are none yet, write them, each with its twin.
+7. Set the File cell of the finding's row in `findings.md` to the file of step 3. The row's state does not change.
 
 Done when: only the wiring names the old side, and the diff contains moves and nothing else, apart from the changes
-step 3 allows.
+step 3 allows and the File cell of step 7.
 ```
 
 Package it when more than one application uses the control. The outage at the top of this article was two applications with one key and two copies of the signing code. One package behind one seam makes that one swap.
@@ -265,24 +269,30 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 Phase 3 for finding {{FINDING_ID}}: build the new side of {{CONTROL}}. The old side stays live.
 
 1. Make the Keep tests run against both sides of the seam: one test for each behaviour, run once for each side,
-   not a copy of it. Tests choose a side through the wiring, so add the control to the switch table now (step 4).
+   not a copy of it. Point the Change tests of this finding at the new side: until now they ran on the old side,
+   red on purpose. Tests choose a side through the wiring, so add the control to the switch table now (step 4).
    Add an empty replacement class in its own file in the folder that holds new code (`NewSide/{{CONTROL}}.cs` in
    the sample). Run everything twice: once with every member throwing, once with every member returning a default
    (null, empty, false, zero). Red both times, and no failure is on the old side. A class that always throws passes
    a refusal case, and one that returns a default can pass a Change test by accident. So each Keep case on the new
    side must fail in at least one of the two runs, and each Change test of this finding in both. A test that does
-   not is not testing anything: fix it first. Put both red counts in the commit message. Do not commit the red state.
-2. If part of the Change test waited for this phase (Phase 1 says which), write it now against the empty class. Red.
-3. Fail closed. When the new side cannot do its job (no secret, no key, an error in a check), it refuses.
-   It never falls back to the old side and never returns a default. Write a test for each case, with a legitimate
-   call beside it that still gets through. Red. Then write the replacement until the Keep tests, the Change tests
-   and these tests are green on the new side. Green.
+   not is not testing anything: fix it first. Put both red counts in the commit message: the failed tests in each
+   run, in total and by kind, counted again once step 3's tests are in. Do not commit the red state.
+2. If part of the Change test waited for this phase (the commit message of the Change test says which), write it
+   now against the empty class. Red.
+3. Fail closed. When the new side cannot do its job (a secret or key that is missing, an error in a check, an input
+   it does not know or cannot use), it refuses. It never falls back to the old side and never returns a default.
+   Write a test for each case, with a legitimate call beside it that still gets through. A test the old side passes
+   too is a `Keep_` test and runs on both sides; one that only the new side can be put through is a `Change_` test.
+   Red: run both runs of step 1 again with these tests in; step 1's rules hold for them too. Then write the replacement
+   until the Keep tests, the Change tests and these tests are green on the new side. Green.
 4. Add the control to the switch table: one entry, one switch named for the control, read from configuration.
    Missing means the old side. A switch name or a value that is not understood stops the application, so a
    misspelled name cannot read as missing. Match names exactly: a number is not a name. If there is no switch table
-   yet, write that test first and watch it fail.
+   yet, write that test first and watch it fail. If there is one, step 1 already added the entry: check that the
+   tests that go through every entry cover it.
 5. Add the guard, with its twin: a test that fails if the anti-pattern's shape turns up anywhere except the old side
-   and the findings still as found (its allow-list: a list in the guard's own file, `Worklist.cs` in the sample).
+   and the findings still as found (its allow-list: one list that the guards share, `Worklist.cs` in the sample).
    Only an anti-pattern with a shape the source shows (a banned call, a literal) gets such a rule. For the others
    the Change test is the guard, and it stays.
 6. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}. Do not make those changes.
@@ -324,7 +334,8 @@ Phase 4 for finding {{FINDING_ID}}: swap, then retire. Each step is its own comm
 3. Write the list for {{SECURITY_CONTACT}}: every secret the old side held. Each one was exposed and stays exposed
    until it is revoked, wherever it is stored now.
 4. The guard was added in Phase 3 with the old side on its allow-list. Shorten the list: it only ever gets shorter.
-5. Set the row's state in `findings.md` to "Closed", and add the name of the Change test.
+5. Set the row's state in `findings.md` to "Closed", add the name of the Change test, and set the File cell to the
+   file of the new side.
 
 Done when: the old side is gone from the code, its secrets are on the revocation list, and the guard is green.
 ```

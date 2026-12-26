@@ -18,6 +18,7 @@ Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
 6. Run everything. The count of each kind is what it was after Phase 1, guards aside: Keep tests are green, the
    pinned value is unchanged, the Change test is still red. The seam guards are green: at most two members to a seam, callers take
    seams and never a side, only the wiring names a side. If there are none yet, write them, each with its twin.
+7. Set the File cell of the finding's row in `findings.md` to the file of step 3. The row's state does not change.
 
 Done when: only the wiring names the old side, and the diff contains moves and nothing else, apart from the changes
-step 3 allows.
+step 3 allows and the File cell of step 7.
