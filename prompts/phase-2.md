@@ -12,8 +12,10 @@ Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
    If the old code takes something the seam should not carry (a seed, a clock), it takes it when it is built and the
    wiring supplies it. That is the only other change allowed to the old code. The seam does not grow to carry it.
 4. Make every caller ask the interface. Tests are callers: they ask the seam through the wiring and no assertion
-   changes. The wiring (`Swap.cs` in the sample) gets a factory that returns the old side. There is no switch yet:
-   that is Phase 3. No caller may reach the old code directly. Only the wiring names a side.
+   changes. A test that reads something the interface does not carry (a constant on the old class) reads the same
+   value through the seam, and the commit message says so. The wiring (`Swap.cs` in the sample) gets a factory that
+   returns the old side. There is no switch yet: that is Phase 3. No caller may reach the old code directly. Only
+   the wiring names a side.
 5. If the control is used by more than one application, put the interface and both sides in {{SHARED_PACKAGE}}.
 6. Run everything. The count of each kind is what it was after Phase 1, guards aside: Keep tests are green, the
    pinned value is unchanged, the Change test is still red. The seam guards are green: at most two members to a seam, callers take
@@ -21,4 +23,4 @@ Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
 7. Set the File cell of the finding's row in `findings.md` to the file of step 3. The row's state does not change.
 
 Done when: only the wiring names the old side, and the diff contains moves and nothing else, apart from the changes
-step 3 allows and the File cell of step 7.
+steps 3 and 4 allow and the File cell of step 7.
