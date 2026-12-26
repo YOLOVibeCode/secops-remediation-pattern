@@ -43,7 +43,7 @@ The sample is Acme OrderDesk, a small .NET library that talks to a supplier, tak
 | AP18 | Mass assignment | `Security/OldSide/ProfileUpdates.cs` | Every posted field is copied onto the account | The caller can set named fields only | New side built, switch on the old side |
 | AP19 | Error handling | `Security/OldSide/ErrorPages.cs` | The caller is shown the exception and stack trace | The caller gets a reference id, and the detail goes to the log | New side built, switch on the old side |
 | AP20 | Deserialization | `Legacy/AsFoundMore.cs` | The payload names the type to create | Only known message types are read | As found |
-| AP21 | Known keys | `Legacy/AsFoundMore.cs` | A vendor's quick-start key, the same in every environment, and keys that were once in source still accepted | Each environment has its own key. A key that was ever exposed is refused | As found. The new side refuses keys that were in source |
+| AP21 | Known keys | `Legacy/AsFoundMore.cs` | A vendor's quick-start key, the same in every environment, and keys that were once in source still accepted | Each environment has its own key. A key that was ever exposed is refused | As found |
 
 **File** is where the code the row names is today, relative to `src/Acme.OrderDesk/`. Where a finding has a new side, the as-found code is in `Security/OldSide/` and the replacement is in `Security/NewSide/` under the same file name.
 
@@ -137,8 +137,8 @@ Ground rules. They apply to every phase.
 - Failing test first. Write no production code that a test did not ask for. A Keep test pins what exists, so it
   starts green. A move adds no behaviour, so its failing test is the build: change the tests to ask the seam first.
 - Keep tests stay green in every commit. If one goes red, stop and report. Do not edit the test to make it pass.
-  A Keep test may change to take a side of the seam, or to catch a defect it would miss; it never changes to turn a
-  red run green.
+  A Keep test may change to run once for each side of the seam, or to catch a defect it would miss; it never
+  changes to turn a red run green.
 - Move old code behind a seam word for word. Do not tidy it and do not fix it on the way.
 - Start the name of every test you write with its kind:
   - `Keep_` what callers rely on. Green before the fix and after, on both sides of the seam.
@@ -195,14 +195,20 @@ Phase 1 for finding {{FINDING_ID}}: pin. Change no production code, except the a
    in the commit message of the Keep tests: Phase 2 needs them. If there is nothing to pin because {{SOLUTION}}
    lacks the caller, record or message type the finding is about, first add the smallest piece of application code
    that reproduces what exists today, as its own commit titled "Phase 0 addendum for {{FINDING_ID}}". It fixes nothing.
+   If the code exists but nothing in {{SOLUTION}} calls it, add no caller: say "no caller in the application" in the
+   commit message of the Keep tests. Phase 3 lists the missing caller among the changes outside the code.
 2. Write Keep tests: what the callers rely on today and must still get after the fix. Test what the other party
    observes (the receiver accepts the request, the right caller gets in, the wrong one does not). Do not pin the
    weakness itself, except once, as a test named `Weakness_...`, so that its removal shows up later. If the finding
    already has an as-found pin, turn it into that test with the same assertion: the behaviour is pinned once.
 3. Where the old output is an exact value that another system checks, capture it from the running code and pin it.
+   If the new side must not return that value (a key that is the same everywhere, a signature of the old scheme), it
+   is the weakness: pin it once, in the `Weakness_` test of step 2, and not again as a Keep test, which both sides
+   must pass. The Keep tests pin what the other system needs of any such value, such as its form.
 4. Write the Change test: the sentence from `findings.md`, as a test. It must fail today. Leave it failing.
    If the sentence is that something is refused, the test also shows a legitimate call getting through, so that a
-   class that refuses everything cannot pass it.
+   class that refuses everything cannot pass it. The test asks for the refusal itself (an exception, a no): a null
+   or an empty result is no answer, and does not count as a refusal.
    If part of the sentence needs something the old code has nowhere to show (a log to write to), write the part you
    can, and say which part waits for Phase 3 in the commit message of the Change test: Phase 3 looks for it there.
    Do not add production code to make the rest possible.
@@ -243,8 +249,10 @@ Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
    If the old code takes something the seam should not carry (a seed, a clock), it takes it when it is built and the
    wiring supplies it. That is the only other change allowed to the old code. The seam does not grow to carry it.
 4. Make every caller ask the interface. Tests are callers: they ask the seam through the wiring and no assertion
-   changes. The wiring (`Swap.cs` in the sample) gets a factory that returns the old side. There is no switch yet:
-   that is Phase 3. No caller may reach the old code directly. Only the wiring names a side.
+   changes. A test that reads something the interface does not carry (a constant on the old class) reads the same
+   value through the seam, and the commit message says so. The wiring (`Swap.cs` in the sample) gets a factory that
+   returns the old side. There is no switch yet: that is Phase 3. No caller may reach the old code directly. Only
+   the wiring names a side.
 5. If the control is used by more than one application, put the interface and both sides in {{SHARED_PACKAGE}}.
 6. Run everything. The count of each kind is what it was after Phase 1, guards aside: Keep tests are green, the
    pinned value is unchanged, the Change test is still red. The seam guards are green: at most two members to a seam, callers take
@@ -252,7 +260,7 @@ Phase 2 for finding {{FINDING_ID}}: cut the seam. Behaviour must not change.
 7. Set the File cell of the finding's row in `findings.md` to the file of step 3. The row's state does not change.
 
 Done when: only the wiring names the old side, and the diff contains moves and nothing else, apart from the changes
-step 3 allows and the File cell of step 7.
+steps 3 and 4 allow and the File cell of step 7.
 ```
 
 Package it when more than one application uses the control. The outage at the top of this article was two applications with one key and two copies of the signing code. One package behind one seam makes that one swap.
@@ -288,14 +296,18 @@ Phase 3 for finding {{FINDING_ID}}: build the new side of {{CONTROL}}. The old s
    until the Keep tests, the Change tests and these tests are green on the new side. Green.
 4. Add the control to the switch table: one entry, one switch named for the control, read from configuration.
    Missing means the old side. A switch name or a value that is not understood stops the application, so a
-   misspelled name cannot read as missing. Match names exactly: a number is not a name. If there is no switch table
-   yet, write that test first and watch it fail. If there is one, step 1 already added the entry: check that the
-   tests that go through every entry cover it.
+   misspelled name cannot read as missing. Match names exactly, apart from letter case: a number is not a name. A
+   mistyped prefix is the one thing this cannot catch: it reads as missing, so Phase 4 checks that the switch took.
+   If there is no switch table yet, write that test first and watch it fail; if there is one, step 1 already added
+   the entry. Either way, tests that go through every entry show that the entry exists, not that this control's
+   factory reads it: add a test that sets only this control's switch and shows the factory builds the new side, and
+   one that sets only another control's switch and shows it still builds the old side.
 5. Add the guard, with its twin: a test that fails if the anti-pattern's shape turns up anywhere except the old side
    and the findings still as found (its allow-list: one list that the guards share, `Worklist.cs` in the sample).
    Only an anti-pattern with a shape the source shows (a banned call, a literal) gets such a rule. For the others
    the Change test is the guard, and it stays.
-6. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}. Do not make those changes.
+6. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}, and what Phase 1 found
+   missing, such as a caller. Do not make those changes.
 7. Set the row's state in `findings.md` to "New side built, switch on the old side". It is "swapped" only when a
    person has moved the switch (Phase 4).
 
@@ -312,7 +324,7 @@ public bool Allows(string? presentedKey) =>
         Encoding.UTF8.GetBytes(presentedKey), Encoding.UTF8.GetBytes(secrets.Get("webhook-key")));
 ```
 
-The switch is where security work differs most from modernization. A missing switch means the old side, so nothing changes until someone decides. A name or a value nobody understands stops the application, so a misspelled name cannot pass for a missing switch and a typo cannot choose a side. And there is no fallback at run time: if the new side cannot read its secret, the call is refused. A fallback to the old side would be the weakness with extra steps.
+The switch is where security work differs most from modernization. A missing switch means the old side, so nothing changes until someone decides. A name or a value nobody understands stops the application, so a misspelled name cannot pass for a missing switch and a typo cannot choose a side. The one thing it cannot see is a mistyped prefix: that reads as a missing switch, which is why Phase 4 runs the Change test after the move. And there is no fallback at run time: if the new side cannot read its secret, the call is refused. A fallback to the old side would be the weakness with extra steps.
 
 #### What the run on the sample found
 
@@ -325,8 +337,10 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 
 Phase 4 for finding {{FINDING_ID}}: swap, then retire. Each step is its own commit.
 
-1. Prepare the change for {{ENVIRONMENT}}: the switch value, the Keep tests to run after it, and the way back
-   (the same switch). A person makes the change. When they say it is made, set the row's state in `findings.md` to
+1. Prepare the change for {{ENVIRONMENT}}: the switch value, the tests to run after it, and the way back (the same
+   switch). The Keep tests pass on either side, so also run the Change test: only the new side passes it, so it shows
+   that the switch took. A mistyped switch prefix is not an error, it reads as missing. A person makes the change.
+   When they say it is made and the Change test passes, set the row's state in `findings.md` to
    "Swapped, old side still present".
 2. After the agreed window with no failures, write the retirement: delete the old side's file (`Legacy{{CONTROL}}`),
    the control's entry in the switch table and the `Weakness_...` test, and take the old side out of the Keep tests.

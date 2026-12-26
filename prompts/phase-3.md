@@ -22,14 +22,18 @@ Phase 3 for finding {{FINDING_ID}}: build the new side of {{CONTROL}}. The old s
    until the Keep tests, the Change tests and these tests are green on the new side. Green.
 4. Add the control to the switch table: one entry, one switch named for the control, read from configuration.
    Missing means the old side. A switch name or a value that is not understood stops the application, so a
-   misspelled name cannot read as missing. Match names exactly: a number is not a name. If there is no switch table
-   yet, write that test first and watch it fail. If there is one, step 1 already added the entry: check that the
-   tests that go through every entry cover it.
+   misspelled name cannot read as missing. Match names exactly, apart from letter case: a number is not a name. A
+   mistyped prefix is the one thing this cannot catch: it reads as missing, so Phase 4 checks that the switch took.
+   If there is no switch table yet, write that test first and watch it fail; if there is one, step 1 already added
+   the entry. Either way, tests that go through every entry show that the entry exists, not that this control's
+   factory reads it: add a test that sets only this control's switch and shows the factory builds the new side, and
+   one that sets only another control's switch and shows it still builds the old side.
 5. Add the guard, with its twin: a test that fails if the anti-pattern's shape turns up anywhere except the old side
    and the findings still as found (its allow-list: one list that the guards share, `Worklist.cs` in the sample).
    Only an anti-pattern with a shape the source shows (a banned call, a literal) gets such a rule. For the others
    the Change test is the guard, and it stays.
-6. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}. Do not make those changes.
+6. List what must exist outside the code before the switch can move: {{OUTSIDE_CHANGES}}, and what Phase 1 found
+   missing, such as a caller. Do not make those changes.
 7. Set the row's state in `findings.md` to "New side built, switch on the old side". It is "swapped" only when a
    person has moved the switch (Phase 4).
 

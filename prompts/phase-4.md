@@ -2,8 +2,10 @@ Read `prompts/ground-rules.md` first. Those rules apply to everything below.
 
 Phase 4 for finding {{FINDING_ID}}: swap, then retire. Each step is its own commit.
 
-1. Prepare the change for {{ENVIRONMENT}}: the switch value, the Keep tests to run after it, and the way back
-   (the same switch). A person makes the change. When they say it is made, set the row's state in `findings.md` to
+1. Prepare the change for {{ENVIRONMENT}}: the switch value, the tests to run after it, and the way back (the same
+   switch). The Keep tests pass on either side, so also run the Change test: only the new side passes it, so it shows
+   that the switch took. A mistyped switch prefix is not an error, it reads as missing. A person makes the change.
+   When they say it is made and the Change test passes, set the row's state in `findings.md` to
    "Swapped, old side still present".
 2. After the agreed window with no failures, write the retirement: delete the old side's file (`Legacy{{CONTROL}}`),
    the control's entry in the switch table and the `Weakness_...` test, and take the old side out of the Keep tests.
